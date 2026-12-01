@@ -269,6 +269,30 @@ def test_one_failing_repository_does_not_stop_the_others(conn, monkeypatch, make
     assert any("alice/broken" in warning for warning in result.warnings)
 
 
+def test_empty_repository_is_skipped_without_a_warning(conn, monkeypatch, make_config):
+    class EmptyClient(FakeClient):
+        def repo_commits(self, repo, since, until, author):
+            if repo == "alice/empty":
+                raise GitHubError(
+                    "GitHub API エラー 409: https://api.github.com/repos/alice/empty/commits "
+                    '{"message":"Git Repository is empty."}',
+                    status=409,
+                )
+            return [COMMIT]
+
+    monkeypatch.setattr(github_module, "GitHubClient", EmptyClient)
+    config = make_config(
+        github_token="token",
+        github_user="alice",
+        github_repos=("alice/empty", "alice/life-graph"),
+        github_oss_search=False,
+    )
+    result = sync_github(conn, config, "2026-11-28", "2026-11-30")
+    assert result.status == "ok"
+    assert result.warnings == []
+    assert result.written == 5
+
+
 def test_rate_limit_stops_without_partial_writes(conn, monkeypatch, make_config):
     class LimitedClient(FakeClient):
         def repo_commits(self, repo, since, until, author):

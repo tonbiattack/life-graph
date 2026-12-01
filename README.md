@@ -72,6 +72,8 @@ uvicorn app.api:app --reload --port 8000
 
 Open <http://127.0.0.1:8000/>. The demo seeder only writes clearly fictional
 data (for example `demo/project-alpha`) and never reads your accounts.
+The API and `sync.runner` load `.env` automatically (Docker passes the same
+variables through `env_file`).
 
 ### CLI sync
 
