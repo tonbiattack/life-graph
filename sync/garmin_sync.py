@@ -1,36 +1,90 @@
-# crontab -e
-# 0 7 * * * python sync/garmin_sync.py
+"""Direct Garmin Connect sync (legacy, optional).
 
-from garminconnect import Garmin
-from datetime import date
-from app.db import get_conn
+The recommended path is the Markdown export written by garmin-mcp
+(``LIFEGRAPH_GARMIN_DRIVE_DIR``), which carries sleep, steps, resting heart
+rate and activities.  This module stays for installations that only have
+Garmin Connect credentials.
+
+It writes:
+* a day-level ``garmin_direct`` event with priority 10, so the richer Drive
+  export (priority 30) always wins when both are enabled;
+* ``daily_metrics`` through a COALESCE merge, so ``mood`` / ``deepwork`` are no
+  longer erased.
+"""
+
+from __future__ import annotations
+
 import os
+
+from app.db import get_conn, init_db
+from app.repository import Event, upsert_daily_metrics, upsert_events
+from app.timeutil import today_jst
+
+SOURCE = "garmin"
+PRIORITY = 10
 
 EMAIL = os.getenv("GARMIN_EMAIL")
 PASSWORD = os.getenv("GARMIN_PASSWORD")
 
 
-def sync():
+def fetch_today(client=None) -> tuple[str, int | None, float | None]:
+    if client is None:
+        from garminconnect import Garmin  # imported lazily: optional dependency
 
-    client = Garmin(EMAIL, PASSWORD)
-    client.login()
+        client = Garmin(EMAIL, PASSWORD)
+        client.login()
 
-    today = date.today().isoformat()
+    today = today_jst().isoformat()
 
-    steps = client.get_steps_data(today)[0]["steps"]
-    sleep = client.get_sleep_data(today)["dailySleepDTO"]["sleepTimeSeconds"]/3600
+    steps_data = client.get_steps_data(today) or []
+    steps = int(steps_data[0]["steps"]) if steps_data else None
 
+    sleep_data = client.get_sleep_data(today) or {}
+    seconds = (sleep_data.get("dailySleepDTO") or {}).get("sleepTimeSeconds")
+    sleep_hours = round(seconds / 3600, 2) if seconds else None
+    return today, steps, sleep_hours
+
+
+def sync(client=None) -> dict:
+    day, steps, sleep_hours = fetch_today(client)
+
+    init_db()
     conn = get_conn()
-    cur = conn.cursor()
+    # The Drive export is the richer source. If it already produced today's
+    # event, do not let the direct sync overwrite its daily_metrics values.
+    drive_row = conn.execute(
+        "SELECT 1 FROM events WHERE source = ? AND external_id = ?",
+        (SOURCE, f"daily:{day}"),
+    ).fetchone()
+    if drive_row is None:
+        upsert_daily_metrics(conn, day, sleep=sleep_hours, steps=steps)
 
-    cur.execute("""
-    INSERT OR REPLACE INTO daily_metrics(date,steps,sleep)
-    VALUES(?,?,?)
-    """, (today, steps, sleep))
+    title_parts = []
+    if steps is not None:
+        title_parts.append(f"歩数 {steps:,}")
+    if sleep_hours is not None:
+        title_parts.append(f"睡眠 {sleep_hours:.1f} h")
+
+    if title_parts and drive_row is None:
+        event = Event(
+            source=SOURCE,
+            external_id=f"direct:{day}",
+            event_type="garmin_direct",
+            day=day,
+            title="Garmin 直接同期 " + "・".join(title_parts),
+            summary="garminconnect から取得した日次の値（睡眠・歩数のみ）",
+            occurred_at=None,
+            time_known=False,
+            metadata={"route": "direct", "steps": steps, "sleep_hours": sleep_hours},
+            source_ref="garminconnect",
+            priority=PRIORITY,
+        )
+        upsert_events(conn, [event])
 
     conn.commit()
     conn.close()
+    return {"day": day, "steps": steps, "sleep_hours": sleep_hours}
 
 
 if __name__ == "__main__":
-    sync()
+    print(sync())
