@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LifeGraph — 個人タイムライン</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">LG</span>
+      <div>
+        <h1>LifeGraph</h1>
+        <p class="tagline">Garmin・AI会話・GitHub をひとつの時間軸に</p>
+      </div>
+    </div>
+    <div class="sync-area">
+      <span id="sync-status" class="sync-status">未同期</span>
+      <button id="daily-report" class="ghost" type="button">日報</button>
+      <button id="monthly-report" class="ghost" type="button">月報</button>
+      <button id="sync-button" class="primary">今すぐ同期</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <section class="card filters" aria-label="絞り込み">
+      <div class="filter-row">
+        <label class="field">
+          <span>開始</span>
+          <input type="date" id="start">
+        </label>
+        <label class="field">
+          <span>終了</span>
+          <input type="date" id="end">
+        </label>
+        <label class="field">
+          <span>種別</span>
+          <select id="type"><option value="">すべて</option></select>
+        </label>
+        <label class="field search-field">
+          <span>検索</span>
+          <input id="q" type="search" placeholder="例: 睡眠、Issue、DSH">
+        </label>
+      </div>
+      <div class="source-row" id="source-filters" aria-label="ソース"></div>
+    </section>
+
+    <section class="cards" id="summary-cards" aria-label="集計"></section>
+
+    <section class="card heatmap-card">
+      <div class="section-head">
+        <h2>日別アクティビティ</h2>
+        <p class="hint">濃いほどイベントが多い日。クリックでその日に絞り込みます。</p>
+      </div>
+      <div id="heatmap" class="heatmap"></div>
+      <div class="heatmap-legend" aria-hidden="true">
+        <span>少</span><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i><span>多</span>
+      </div>
+    </section>
+
+    <section class="card aggregate-card">
+      <div class="section-head">
+        <h2>期間集計</h2>
+        <label class="inline-field">単位
+          <select id="granularity">
+            <option value="week">週間</option>
+            <option value="month">月間</option>
+          </select>
+        </label>
+      </div>
+      <div id="aggregates"></div>
+    </section>
+
+    <section class="timeline-section">
+      <div class="section-head">
+        <h2>タイムライン</h2>
+        <p id="timeline-meta" class="hint"></p>
+      </div>
+      <div id="timeline" class="timeline"></div>
+      <button id="more" class="more hidden">もっと見る</button>
+    </section>
+
+    <section class="card sync-panel">
+      <div class="section-head">
+        <h2>同期状態</h2>
+        <p id="sync-updated" class="hint"></p>
+      </div>
+      <div id="sync-sources" class="sync-sources"></div>
+      <details>
+        <summary>最近の実行履歴</summary>
+        <div id="sync-runs" class="sync-runs"></div>
+      </details>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-content">
+      <button id="modal-close" class="modal-close" aria-label="閉じる">×</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
