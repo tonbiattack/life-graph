@@ -16,6 +16,7 @@ from .config import (
     KNOWN_SOURCES,
     SOURCE_LABELS,
     load_config,
+    load_env_file,
 )
 from .db import get_conn, init_db
 from .repository import (
@@ -36,6 +37,7 @@ STATIC_DIR = BASE_DIR / "web" / "static"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    load_env_file()
     init_db()
     yield
 

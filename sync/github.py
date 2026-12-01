@@ -38,7 +38,9 @@ COMMIT_MESSAGE_LIMIT = 2000
 
 
 class GitHubError(RuntimeError):
-    pass
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class RateLimitError(GitHubError):
@@ -168,7 +170,9 @@ class GitHubClient:
             if status < 300:
                 return response
             if status == 401:
-                raise GitHubError("GitHub の認証に失敗しました (401)。GITHUB_TOKEN を確認してください。")
+                raise GitHubError(
+                    "GitHub の認証に失敗しました (401)。GITHUB_TOKEN を確認してください。", status=401
+                )
             if status in (403, 429):
                 body = response.text.lower()
                 rate_limited = (
@@ -183,7 +187,8 @@ class GitHubClient:
                         self.sleep(wait)
                         continue
                     raise RateLimitError(
-                        "GitHub API のレート制限に達しました。時間をおいて再同期してください。"
+                        "GitHub API のレート制限に達しました。時間をおいて再同期してください。",
+                        status=status,
                     )
                 if attempt < self.max_retries:
                     self.sleep(min(2**attempt, 8))
@@ -192,7 +197,7 @@ class GitHubClient:
                 self.sleep(min(2**attempt, 8))
                 continue
             raise GitHubError(
-                f"GitHub API エラー {status}: {url} {response.text[:300]}"
+                f"GitHub API エラー {status}: {url} {response.text[:300]}", status=status
             )
         raise GitHubError(f"GitHub API に接続できません: {last_error}")
 
@@ -534,6 +539,10 @@ def sync_github(conn, cfg, since: str, until: str) -> SyncResult:
                 stopped_early = True
                 break
             except GitHubError as exc:
+                # An empty repository answers 409 for commits; there is nothing
+                # to sync yet, so it is not a warning worth surfacing.
+                if exc.status == 409 and "empty" in str(exc).lower():
+                    continue
                 errors.append(f"{repo.full_name}: {exc}")
                 continue
 

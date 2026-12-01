@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from app.config import KNOWN_SOURCES, SOURCE_LABELS, Config, load_config
+from app.config import KNOWN_SOURCES, SOURCE_LABELS, Config, load_config, load_env_file
 from app.db import get_conn, init_db
 from app.repository import (
     finish_sync_run,
@@ -196,6 +196,7 @@ def _use_utf8_console() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _use_utf8_console()
+    load_env_file()
     parser = argparse.ArgumentParser(description="LifeGraph の同期を実行します")
     parser.add_argument(
         "--sources",

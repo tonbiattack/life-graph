@@ -30,6 +30,26 @@ SOURCE_LABELS = {
     SOURCE_GITHUB: "GitHub",
 }
 
+
+def load_env_file(path: str | Path | None = None) -> None:
+    """Load ``.env`` for local runs without overriding real environment values.
+
+    Docker passes variables with ``env_file`` and tests set them explicitly, so
+    the file is optional.  Loading is done by the API lifespan and the sync CLI,
+    not at import time, to keep library imports free of side effects.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:  # python-dotenv is listed in requirements.txt
+        return
+    if path is None and "PYTEST_CURRENT_TEST" in os.environ:
+        # Keep the developer's real .env (tokens, data paths) out of test runs.
+        return
+    candidate = Path(path) if path else Path(__file__).resolve().parents[1] / ".env"
+    if candidate.is_file():
+        load_dotenv(candidate, override=False)
+
+
 EVENT_TYPE_LABELS = {
     "garmin_daily": "日次サマリー",
     "garmin_activity": "アクティビティ",
